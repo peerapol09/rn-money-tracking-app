@@ -1,56 +1,48 @@
-import { Feather } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
+  Animated,
+  Dimensions,
   Image,
   SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { supabase } from "../../services/supabase";
 
-// 🎨 ซิงค์ชุดสีจากหน้า IncomeScreen เพื่อความดุดันและสมบูรณ์แบบ
+const { width } = Dimensions.get("window");
+
 const COLORS = {
   bg: "#050A0E",
   surface: "#0D1117",
   card: "#111827",
   cardBorder: "#1F2937",
-  accent: "#00FFA3", // Neon Emerald
+  accent: "#00FFA3", // neon emerald
   accentDim: "#00FFA315",
   accentGlow: "#00FFA340",
   accentMid: "#00E090",
+  gold: "#F59E0B",
   text: "#F0FDF4",
   textSub: "#6B7280",
   textMid: "#9CA3AF",
   white: "#FFFFFF",
   lineColor: "#1F2937",
-  income: "#00FFA3",
-  expense: "#FF4D6D", // Danger / Expense color
+  danger: "#FF4D6D",
 };
 
-interface TransactionItem {
-  id: number;
-  note: string;
-  amount: number;
-  date: string;
-  type: string;
-}
-
-export default function HomeScreen() {
-  const [loading, setLoading] = useState<boolean>(true);
-  const [transactions, setTransactions] = useState<TransactionItem[]>([]);
-  const [balance, setBalance] = useState<number>(0);
-  const [totalIncome, setTotalIncome] = useState<number>(0);
-  const [totalExpense, setTotalExpense] = useState<number>(0);
+export default function IncomeScreen() {
+  const [note, setNote] = useState<string>("");
+  const [amount, setAmount] = useState<string>("");
   const [currentDateLabel, setCurrentDateLabel] = useState<string>("");
+  const [noteActive, setNoteActive] = useState(false);
+  const [amountActive, setAmountActive] = useState(false);
+  const pulseAnim = new Animated.Value(1);
 
-  // ดึงวันที่ภาษาไทยแบบเดียวกับหน้า Income เพื่อใช้ใน Header
   useEffect(() => {
     const today = new Date();
     const options: Intl.DateTimeFormatOptions = {
@@ -61,56 +53,71 @@ export default function HomeScreen() {
     setCurrentDateLabel(today.toLocaleDateString("th-TH", options));
   }, []);
 
-  const calculateFinancials = useCallback((data: TransactionItem[]) => {
-    const incomeSum = data
-      .filter((i) => i.type === "income")
-      .reduce((s, i) => s + Number(i.amount), 0);
-
-    const expenseSum = data
-      .filter((i) => i.type === "expense")
-      .reduce((s, i) => s + Number(i.amount), 0);
-
-    setTotalIncome(incomeSum);
-    setTotalExpense(expenseSum);
-    setBalance(incomeSum - expenseSum);
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.04,
+          duration: 1800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1800,
+          useNativeDriver: true,
+        }),
+      ]),
+    ).start();
   }, []);
 
-  const fetchTransactions = useCallback(async () => {
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from("transactions")
-        .select("*")
-        .order("date", { ascending: false })
-        .order("id", { ascending: false });
-
-      if (error) throw error;
-      if (data) {
-        const typedData = data as TransactionItem[];
-        setTransactions(typedData);
-        calculateFinancials(typedData);
-      }
-    } catch (error: any) {
-      Alert.alert("Error", error.message);
-    } finally {
-      setLoading(false);
+  const handleSaveIncome = async () => {
+    if (!note.trim()) {
+      Alert.alert("แจ้งเตือน", "กรุณากรอกชื่อรายการเงินเข้า");
+      return;
     }
-  }, [calculateFinancials]);
+    const parsedAmount = parseFloat(amount);
+    if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
+      Alert.alert("แจ้งเตือน", "กรุณากรอกจำนวนเงินเข้าที่ถูกต้อง");
+      return;
+    }
+    try {
+      const todayIso = new Date().toISOString().split("T")[0];
+      const { error } = await supabase
+        .from("transactions")
+        .insert([
+          { note, amount: parsedAmount, date: todayIso, type: "income" },
+        ]);
+      if (error) throw error;
+      Alert.alert("สำเร็จ", "บันทึกรายการรายรับเรียบร้อยแล้ว", [
+        {
+          text: "ตกลง",
+          onPress: () => {
+            setNote("");
+            setAmount("");
+          },
+        },
+      ]);
+    } catch (error: any) {
+      console.error("Save income error:", error);
+      Alert.alert(
+        "เกิดข้อผิดพลาด",
+        error.message || "ไม่สามารถบันทึกข้อมูลได้",
+      );
+    }
+  };
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchTransactions();
-    }, [fetchTransactions]),
-  );
+  const formattedAmount = amount
+    ? parseFloat(amount).toLocaleString("th-TH", { minimumFractionDigits: 2 })
+    : "0.00";
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={styles.scroll}
       >
-        {/* ═══ HEADER (ถอดดีไซน์จาก IncomeScreen มาทั้งหมด) ═══ */}
+        {/* ═══ HEADER ═══ */}
         <View style={styles.header}>
           {/* Decorative lines */}
           <View style={styles.headerLineTop} />
@@ -120,13 +127,12 @@ export default function HomeScreen() {
             <View>
               <View style={styles.badgeRow}>
                 <View style={styles.dot} />
-                <Text style={styles.badgeText}>WALLET DASHBOARD</Text>
+                <Text style={styles.badgeText}>WALLET MANAGER</Text>
               </View>
-              <Text style={styles.headerName}>Peerapol Thuphoom</Text>
+              <Text style={styles.headerName}>Firstname Lastname</Text>
               <Text style={styles.headerDate}>{currentDateLabel}</Text>
             </View>
 
-            {/* Avatar Profile พร้อมวงแหวน และ Status ไฟสีเขียว */}
             <View style={styles.avatarWrap}>
               <View style={styles.avatarRing}>
                 <Image
@@ -137,126 +143,105 @@ export default function HomeScreen() {
               <View style={styles.avatarStatusDot} />
             </View>
           </View>
-
-          {/* 💳 MAIN CARD: ยอดเงินคงเหลือทั้งหมด (เพิ่มลูกเล่นเหลี่ยม Corner Mark ให้เข้าเซ็ตกัน) */}
-          <View style={styles.mainCard}>
-            <View style={styles.previewGlow} />
-            <Text style={styles.cardLabel}>NET BALANCE OVERVIEW</Text>
-            <Text style={styles.cardBalance}>฿ {balance.toLocaleString()}</Text>
-
-            <View style={styles.cardStats}>
-              <View style={styles.statBox}>
-                <View
-                  style={[styles.statDot, { backgroundColor: COLORS.income }]}
-                />
-                <View>
-                  <Text style={styles.statLabel}>รายรับ</Text>
-                  <Text style={[styles.statAmount, { color: COLORS.income }]}>
-                    ฿{totalIncome.toLocaleString()}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.line} />
-              <View style={styles.statBox}>
-                <View
-                  style={[styles.statDot, { backgroundColor: COLORS.expense }]}
-                />
-                <View>
-                  <Text style={styles.statLabel}>รายจ่าย</Text>
-                  <Text style={[styles.statAmount, { color: COLORS.expense }]}>
-                    ฿{totalExpense.toLocaleString()}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* เพิ่มติ่งเหลี่ยม Tech-Corner ทั้ง 4 มุมให้เหมือนหน้าเงินเข้า */}
-            <View style={[styles.cornerMark, styles.cornerTL]} />
-            <View style={[styles.cornerMark, styles.cornerTR]} />
-            <View style={[styles.cornerMark, styles.cornerBL]} />
-            <View style={[styles.cornerMark, styles.cornerBR]} />
-          </View>
         </View>
 
-        {/* ═══ TRANSACTIONS LIST SECTION ═══ */}
-        <View style={styles.listSection}>
-          <View style={styles.listHeader}>
-            <Text style={styles.listTitle}>TRANSACTIONS</Text>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={fetchTransactions}
-              style={styles.refreshButton}
+        {/* ═══ LIVE AMOUNT PREVIEW ═══ */}
+        <Animated.View
+          style={[styles.previewCard, { transform: [{ scale: pulseAnim }] }]}
+        >
+          <View style={styles.previewGlow} />
+          <Text style={styles.previewLabel}>INCOME AMOUNT</Text>
+          <View style={styles.previewAmountRow}>
+            <Text style={styles.previewCurrency}>฿</Text>
+            <Text style={styles.previewAmount}>{formattedAmount}</Text>
+          </View>
+          {note.trim() ? (
+            <Text style={styles.previewNote}>"{note}"</Text>
+          ) : (
+            <Text style={styles.previewNotePlaceholder}>
+              — รายการยังไม่ได้กรอก —
+            </Text>
+          )}
+          {/* Corner marks */}
+          <View style={[styles.cornerMark, styles.cornerTL]} />
+          <View style={[styles.cornerMark, styles.cornerTR]} />
+          <View style={[styles.cornerMark, styles.cornerBL]} />
+          <View style={[styles.cornerMark, styles.cornerBR]} />
+        </Animated.View>
+
+        {/* ═══ FORM ═══ */}
+        <View style={styles.formSection}>
+          {/* Note field */}
+          <View style={styles.fieldGroup}>
+            <View style={styles.fieldLabelRow}>
+              <Text style={styles.fieldIndex}>01</Text>
+              <Text style={styles.fieldLabel}>รายการเงินเข้า</Text>
+            </View>
+            <View
+              style={[styles.inputBox, noteActive && styles.inputBoxActive]}
             >
-              <Feather name="refresh-cw" size={14} color={COLORS.accent} />
-            </TouchableOpacity>
+              <TextInput
+                style={styles.input}
+                placeholder="เช่น เงินเดือน / ค่าฟรีแลนซ์ / โบนัส"
+                placeholderTextColor={COLORS.textSub}
+                value={note}
+                onChangeText={setNote}
+                onFocus={() => setNoteActive(true)}
+                onBlur={() => setNoteActive(false)}
+                selectionColor={COLORS.accent}
+              />
+              {noteActive && <View style={styles.inputActiveLine} />}
+            </View>
           </View>
 
-          {loading ? (
-            <ActivityIndicator
-              color={COLORS.accent}
-              style={{ marginTop: 50 }}
-            />
-          ) : transactions.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Feather
-                name="inbox"
-                size={44}
-                color={styles.itemCard.backgroundColor}
-              />
-              <Text style={styles.emptyText}>ยังไม่มีข้อมูลบันทึกในระบบ</Text>
+          {/* Amount field */}
+          <View style={styles.fieldGroup}>
+            <View style={styles.fieldLabelRow}>
+              <Text style={styles.fieldIndex}>02</Text>
+              <Text style={styles.fieldLabel}>จำนวนเงิน (บาท)</Text>
             </View>
-          ) : (
-            transactions.map((item) => (
-              <View key={item.id} style={styles.itemCard}>
-                <View style={styles.itemLeft}>
-                  <View
-                    style={[
-                      styles.iconBox,
-                      {
-                        backgroundColor:
-                          item.type === "income"
-                            ? "rgba(0, 255, 163, 0.06)"
-                            : "rgba(255, 77, 109, 0.06)",
-                        borderColor:
-                          item.type === "income"
-                            ? "rgba(0, 255, 163, 0.15)"
-                            : "rgba(255, 77, 109, 0.15)",
-                        borderWidth: 1,
-                      },
-                    ]}
-                  >
-                    <Feather
-                      name={
-                        item.type === "income"
-                          ? "arrow-down-left"
-                          : "arrow-up-right"
-                      }
-                      size={18}
-                      color={
-                        item.type === "income" ? COLORS.income : COLORS.expense
-                      }
-                    />
-                  </View>
-                  <View>
-                    <Text style={styles.itemNote}>{item.note || "ทั่วไป"}</Text>
-                    <Text style={styles.itemDate}>{item.date}</Text>
-                  </View>
-                </View>
-                <Text
-                  style={[
-                    styles.itemAmount,
-                    {
-                      color:
-                        item.type === "income" ? COLORS.income : COLORS.expense,
-                    },
-                  ]}
-                >
-                  {item.type === "income" ? "+" : "-"}{" "}
-                  {Number(item.amount).toLocaleString()}
-                </Text>
-              </View>
-            ))
-          )}
+            <View
+              style={[styles.inputBox, amountActive && styles.inputBoxActive]}
+            >
+              <Text style={styles.currencyPrefix}>฿</Text>
+              <TextInput
+                style={[styles.input, styles.inputAmount]}
+                placeholder="0.00"
+                placeholderTextColor={COLORS.textSub}
+                keyboardType="numeric"
+                value={amount}
+                onChangeText={setAmount}
+                onFocus={() => setAmountActive(true)}
+                onBlur={() => setAmountActive(false)}
+                selectionColor={COLORS.accent}
+              />
+              {amountActive && <View style={styles.inputActiveLine} />}
+            </View>
+          </View>
+
+          {/* Divider */}
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerLabel}>CONFIRM</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Submit */}
+          <TouchableOpacity
+            style={styles.submitBtn}
+            activeOpacity={0.75}
+            onPress={handleSaveIncome}
+          >
+            <View style={styles.submitBtnInner}>
+              <Text style={styles.submitBtnText}>บันทึกเงินเข้า</Text>
+              <Text style={styles.submitBtnArrow}>→</Text>
+            </View>
+            <View style={styles.submitBtnGlow} />
+          </TouchableOpacity>
+
+          <Text style={styles.footerNote}>
+            ข้อมูลจะถูกบันทึกลงฐานข้อมูลทันที
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -268,18 +253,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  /* ── HEADER STYLE (จาก IncomeScreen) ── */
+  scroll: {
+    paddingBottom: 40,
+  },
+
+  /* ── HEADER ── */
   header: {
     backgroundColor: COLORS.surface,
     paddingHorizontal: 24,
     paddingTop: 24,
-    paddingBottom: 120, // เผื่อพื้นที่ด้านล่างให้การ์ดลอยลงมาทับพอดี
+    paddingBottom: 28,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     overflow: "hidden",
     borderBottomWidth: 1,
     borderBottomColor: COLORS.lineColor,
-    position: "relative",
   },
   headerLineTop: {
     position: "absolute",
@@ -301,7 +289,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 15,
+    marginTop: 10,
   },
   badgeRow: {
     flexDirection: "row",
@@ -363,23 +351,18 @@ const styles = StyleSheet.create({
     borderColor: COLORS.surface,
   },
 
-  /* ── MAIN OVERVIEW CARD ── */
-  mainCard: {
+  /* ── PREVIEW CARD ── */
+  previewCard: {
+    marginHorizontal: 20,
+    marginTop: 22,
     backgroundColor: COLORS.card,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.accentGlow,
     padding: 24,
-    position: "absolute",
-    bottom: -85,
-    left: 20,
-    right: 20,
+    alignItems: "center",
     overflow: "hidden",
-    elevation: 12,
-    shadowColor: COLORS.accent,
-    shadowOpacity: 0.15,
-    shadowRadius: 15,
-    shadowOffset: { width: 0, height: 8 },
+    position: "relative",
   },
   previewGlow: {
     position: "absolute",
@@ -391,59 +374,45 @@ const styles = StyleSheet.create({
     borderRadius: 80,
     backgroundColor: COLORS.accentDim,
   },
-  cardLabel: {
+  previewLabel: {
     fontFamily: "Kanit-Regular",
     fontSize: 10,
-    letterSpacing: 2,
+    letterSpacing: 3,
     color: COLORS.textSub,
-    textAlign: "center",
-    marginBottom: 4,
+    marginBottom: 8,
   },
-  cardBalance: {
-    color: COLORS.accent,
-    textAlign: "center",
-    fontSize: 34,
-    fontFamily: "Kanit-Bold",
-    marginBottom: 10,
-    letterSpacing: 0.5,
-  },
-  cardStats: {
+  previewAmountRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.lineColor,
-    paddingTop: 16,
+    alignItems: "flex-start",
   },
-  statBox: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    justifyContent: "center",
-  },
-  statDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  statLabel: {
-    color: COLORS.textSub,
-    fontSize: 11,
+  previewCurrency: {
     fontFamily: "Kanit-Regular",
+    fontSize: 20,
+    color: COLORS.accent,
+    marginTop: 8,
+    marginRight: 4,
   },
-  statAmount: {
-    fontSize: 15,
+  previewAmount: {
     fontFamily: "Kanit-Bold",
-    marginTop: 1,
+    fontSize: 48,
+    color: COLORS.accent,
+    letterSpacing: -1,
+    lineHeight: 56,
   },
-  line: {
-    width: 1,
-    height: 26,
-    backgroundColor: COLORS.lineColor,
+  previewNote: {
+    fontFamily: "Kanit-Regular",
+    fontSize: 13,
+    color: COLORS.textMid,
+    marginTop: 8,
+    fontStyle: "italic",
   },
-
-  /* ── TECH-CORNER MARKS ── */
+  previewNotePlaceholder: {
+    fontFamily: "Kanit-Regular",
+    fontSize: 12,
+    color: COLORS.textSub,
+    marginTop: 8,
+  },
+  // corner decorations
   cornerMark: {
     position: "absolute",
     width: 12,
@@ -465,80 +434,142 @@ const styles = StyleSheet.create({
     borderRightWidth: 1.5,
   },
 
-  /* ── TRANSACTION LIST ── */
-  listSection: {
-    marginTop: 105,
-    paddingHorizontal: 22,
+  /* ── FORM ── */
+  formSection: {
+    paddingHorizontal: 20,
+    paddingTop: 28,
   },
-  listHeader: {
+  fieldGroup: {
+    marginBottom: 22,
+  },
+  fieldLabelRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 16,
     alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
   },
-  listTitle: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontFamily: "Kanit-Bold",
-    letterSpacing: 1.5,
+  fieldIndex: {
+    fontFamily: "Kanit-Regular",
+    fontSize: 10,
+    color: COLORS.accent,
+    letterSpacing: 1,
+    opacity: 0.7,
   },
-  refreshButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: COLORS.surface,
+  fieldLabel: {
+    fontFamily: "Kanit-Regular",
+    fontSize: 12,
+    color: COLORS.textMid,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  inputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.card,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: COLORS.lineColor,
-    justifyContent: "center",
-    alignItems: "center",
+    borderColor: COLORS.cardBorder,
+    paddingHorizontal: 16,
+    height: 54,
+    position: "relative",
+    overflow: "hidden",
   },
-  itemCard: {
-    backgroundColor: COLORS.surface,
-    padding: 16,
-    borderRadius: 16,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.02)",
+  inputBoxActive: {
+    borderColor: COLORS.accent + "60",
+    backgroundColor: "#0D1F17",
   },
-  itemLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
+  inputActiveLine: {
+    position: "absolute",
+    bottom: 0,
+    left: 16,
+    right: 16,
+    height: 1.5,
+    backgroundColor: COLORS.accent,
+    borderRadius: 1,
   },
-  iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
+  currencyPrefix: {
+    fontFamily: "Kanit-Regular",
+    fontSize: 18,
+    color: COLORS.accent,
+    marginRight: 8,
+    opacity: 0.8,
   },
-  itemNote: {
-    color: COLORS.text,
+  input: {
+    flex: 1,
+    fontFamily: "Kanit-Regular",
     fontSize: 15,
-    fontFamily: "Kanit-Medium",
+    color: COLORS.text,
+    padding: 0,
+    height: 54,
   },
-  itemDate: {
-    color: COLORS.textSub,
-    fontSize: 11,
-    fontFamily: "Kanit-Regular",
-    marginTop: 2,
-  },
-  itemAmount: {
-    fontSize: 16,
+  inputAmount: {
+    fontSize: 18,
     fontFamily: "Kanit-Bold",
+    letterSpacing: 0.5,
   },
-  emptyBox: {
+
+  /* ── DIVIDER ── */
+  divider: {
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 60,
-    opacity: 0.4,
+    gap: 12,
+    marginVertical: 24,
   },
-  emptyText: {
-    color: COLORS.textSub,
-    marginTop: 10,
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: COLORS.lineColor,
+  },
+  dividerLabel: {
     fontFamily: "Kanit-Regular",
-    fontSize: 13,
+    fontSize: 10,
+    letterSpacing: 3,
+    color: COLORS.textSub,
+  },
+
+  /* ── SUBMIT ── */
+  submitBtn: {
+    borderRadius: 16,
+    overflow: "hidden",
+    position: "relative",
+  },
+  submitBtnInner: {
+    backgroundColor: COLORS.accent,
+    height: 56,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 16,
+  },
+  submitBtnText: {
+    fontFamily: "Kanit-Bold",
+    fontSize: 16,
+    color: COLORS.bg,
+    letterSpacing: 0.5,
+  },
+  submitBtnArrow: {
+    fontFamily: "Kanit-Bold",
+    fontSize: 18,
+    color: COLORS.bg,
+    marginTop: 1,
+  },
+  submitBtnGlow: {
+    position: "absolute",
+    bottom: -8,
+    left: "20%",
+    right: "20%",
+    height: 16,
+    backgroundColor: COLORS.accentGlow,
+    borderRadius: 8,
+  },
+
+  footerNote: {
+    fontFamily: "Kanit-Regular",
+    fontSize: 11,
+    color: COLORS.textSub,
+    textAlign: "center",
+    marginTop: 16,
+    letterSpacing: 0.3,
   },
 });

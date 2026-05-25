@@ -1,7 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient"; // ✨ นำเข้า Gradient เพิ่มความหรูหรา
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -16,17 +15,23 @@ import {
 } from "react-native";
 import { supabase } from "../../services/supabase";
 
-// 🎨 ซิงค์พาเลทสีให้ ดุดัน เรียบหรู (Cyber Slate & Emerald Neon)
+// 🎨 ซิงค์ชุดสีจากหน้า IncomeScreen เพื่อความดุดันและสมบูรณ์แบบ
 const COLORS = {
-  background: "#020617", // Slate 950 (ดำลึกพิเศษ)
-  cardBg: "#0F172A", // Slate 900 (การ์ดยุคใหม่)
-  accent: "#10B981", // Emerald 500 (เขียวนีออน)
-  accentDark: "#047857", // Emerald 700
-  textMain: "#F8FAFC", // Slate 50 (ขาวนวลพรีเมียม)
-  textMuted: "#64748B", // Slate 500 (เทาคมเข้ม)
-  income: "#10B981", // เขียวรายรับ
-  expense: "#FB7185", // ชมพู/แดงรายจ่าย
+  bg: "#050A0E",
+  surface: "#0D1117",
+  card: "#111827",
+  cardBorder: "#1F2937",
+  accent: "#00FFA3", // Neon Emerald
+  accentDim: "#00FFA315",
+  accentGlow: "#00FFA340",
+  accentMid: "#00E090",
+  text: "#F0FDF4",
+  textSub: "#6B7280",
+  textMid: "#9CA3AF",
   white: "#FFFFFF",
+  lineColor: "#1F2937",
+  income: "#00FFA3",
+  expense: "#FF4D6D", // Danger / Expense color
 };
 
 interface TransactionItem {
@@ -43,6 +48,18 @@ export default function HomeScreen() {
   const [balance, setBalance] = useState<number>(0);
   const [totalIncome, setTotalIncome] = useState<number>(0);
   const [totalExpense, setTotalExpense] = useState<number>(0);
+  const [currentDateLabel, setCurrentDateLabel] = useState<string>("");
+
+  // ดึงวันที่ภาษาไทยแบบเดียวกับหน้า Income เพื่อใช้ใน Header
+  useEffect(() => {
+    const today = new Date();
+    const options: Intl.DateTimeFormatOptions = {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    };
+    setCurrentDateLabel(today.toLocaleDateString("th-TH", options));
+  }, []);
 
   const calculateFinancials = useCallback((data: TransactionItem[]) => {
     const incomeSum = data
@@ -88,43 +105,53 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.cardBg} />
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
-        {/* 🌌 เปลี่ยนจาก View ธรรมดาเป็น LinearGradient เพิ่มความพรีเมียมลึกซึ้ง */}
-        <LinearGradient
-          colors={[COLORS.cardBg, COLORS.background]}
-          style={styles.header}
-        >
-          <View style={styles.profileRow}>
+        {/* ═══ HEADER (ถอดดีไซน์จาก IncomeScreen มาทั้งหมด) ═══ */}
+        <View style={styles.header}>
+          {/* Decorative lines */}
+          <View style={styles.headerLineTop} />
+          <View style={styles.headerLineAccent} />
+
+          <View style={styles.headerInner}>
             <View>
-              <Text style={styles.welcomeText}>สวัสดี,</Text>
-              <Text style={styles.nameText}>Peerapol Thuphoom</Text>
+              <View style={styles.badgeRow}>
+                <View style={styles.dot} />
+                <Text style={styles.badgeText}>WALLET DASHBOARD</Text>
+              </View>
+              <Text style={styles.headerName}>Peerapol Thuphoom</Text>
+              <Text style={styles.headerDate}>{currentDateLabel}</Text>
             </View>
-            {/* วงแหวนเรืองแสงรอบอวตารโปรไฟล์ */}
-            <View style={styles.avatarGlow}>
-              <Image
-                source={require("../../assets/images/profile.jpg")}
-                style={styles.avatar}
-              />
+
+            {/* Avatar Profile พร้อมวงแหวน และ Status ไฟสีเขียว */}
+            <View style={styles.avatarWrap}>
+              <View style={styles.avatarRing}>
+                <Image
+                  source={require("../../assets/images/profile.jpg")}
+                  style={styles.avatar}
+                />
+              </View>
+              <View style={styles.avatarStatusDot} />
             </View>
           </View>
 
-          {/* 💳 Main Balance Card แบบ Cyber Luxury */}
+          {/* 💳 MAIN CARD: ยอดเงินคงเหลือทั้งหมด (เพิ่มลูกเล่นเหลี่ยม Corner Mark ให้เข้าเซ็ตกัน) */}
           <View style={styles.mainCard}>
-            <Text style={styles.cardLabel}>ยอดเงินคงเหลือทั้งหมด</Text>
+            <View style={styles.previewGlow} />
+            <Text style={styles.cardLabel}>NET BALANCE OVERVIEW</Text>
             <Text style={styles.cardBalance}>฿ {balance.toLocaleString()}</Text>
 
             <View style={styles.cardStats}>
               <View style={styles.statBox}>
                 <View
-                  style={[styles.dot, { backgroundColor: COLORS.income }]}
+                  style={[styles.statDot, { backgroundColor: COLORS.income }]}
                 />
                 <View>
                   <Text style={styles.statLabel}>รายรับ</Text>
-                  <Text style={styles.statAmount}>
+                  <Text style={[styles.statAmount, { color: COLORS.income }]}>
                     ฿{totalIncome.toLocaleString()}
                   </Text>
                 </View>
@@ -132,29 +159,35 @@ export default function HomeScreen() {
               <View style={styles.line} />
               <View style={styles.statBox}>
                 <View
-                  style={[styles.dot, { backgroundColor: COLORS.expense }]}
+                  style={[styles.statDot, { backgroundColor: COLORS.expense }]}
                 />
                 <View>
                   <Text style={styles.statLabel}>รายจ่าย</Text>
-                  <Text style={styles.statAmount}>
+                  <Text style={[styles.statAmount, { color: COLORS.expense }]}>
                     ฿{totalExpense.toLocaleString()}
                   </Text>
                 </View>
               </View>
             </View>
-          </View>
-        </LinearGradient>
 
-        {/* 🗓️ Transactions List Section */}
+            {/* เพิ่มติ่งเหลี่ยม Tech-Corner ทั้ง 4 มุมให้เหมือนหน้าเงินเข้า */}
+            <View style={[styles.cornerMark, styles.cornerTL]} />
+            <View style={[styles.cornerMark, styles.cornerTR]} />
+            <View style={[styles.cornerMark, styles.cornerBL]} />
+            <View style={[styles.cornerMark, styles.cornerBR]} />
+          </View>
+        </View>
+
+        {/* ═══ TRANSACTIONS LIST SECTION ═══ */}
         <View style={styles.listSection}>
           <View style={styles.listHeader}>
-            <Text style={styles.listTitle}>รายการล่าสุด</Text>
+            <Text style={styles.listTitle}>TRANSACTIONS</Text>
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={fetchTransactions}
               style={styles.refreshButton}
             >
-              <Feather name="refresh-cw" size={16} color={COLORS.accent} />
+              <Feather name="refresh-cw" size={14} color={COLORS.accent} />
             </TouchableOpacity>
           </View>
 
@@ -165,8 +198,12 @@ export default function HomeScreen() {
             />
           ) : transactions.length === 0 ? (
             <View style={styles.emptyBox}>
-              <Feather name="inbox" size={48} color={COLORS.cardBg} />
-              <Text style={styles.emptyText}>ยังไม่มีข้อมูลบันทึก</Text>
+              <Feather
+                name="inbox"
+                size={44}
+                color={styles.itemCard.backgroundColor}
+              />
+              <Text style={styles.emptyText}>ยังไม่มีข้อมูลบันทึกในระบบ</Text>
             </View>
           ) : (
             transactions.map((item) => (
@@ -178,8 +215,13 @@ export default function HomeScreen() {
                       {
                         backgroundColor:
                           item.type === "income"
-                            ? "rgba(16,185,129,0.08)"
-                            : "rgba(251,113,133,0.08)",
+                            ? "rgba(0, 255, 163, 0.06)"
+                            : "rgba(255, 77, 109, 0.06)",
+                        borderColor:
+                          item.type === "income"
+                            ? "rgba(0, 255, 163, 0.15)"
+                            : "rgba(255, 77, 109, 0.15)",
+                        borderWidth: 1,
                       },
                     ]}
                   >
@@ -224,147 +266,247 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.bg,
   },
+  /* ── HEADER STYLE (จาก IncomeScreen) ── */
   header: {
-    padding: 25,
-    borderBottomLeftRadius: 36,
-    borderBottomRightRadius: 36,
-    paddingBottom: 115,
-    marginBottom: 20,
-    paddingTop: 20,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 10, // เผื่อพื้นที่ด้านล่างให้การ์ดลอยลงมาทับพอดี
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    overflow: "hidden",
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.lineColor,
+    position: "relative",
   },
-  profileRow: {
+  headerLineTop: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 10,
+    backgroundColor: COLORS.lineColor,
+  },
+  headerLineAccent: {
+    position: "absolute",
+    top: 0,
+    left: 24,
+    width: 60,
+    height: 2,
+    backgroundColor: COLORS.accent,
+  },
+  headerInner: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 35,
-    marginTop: 10,
+    marginTop: 15,
   },
-  welcomeText: {
-    color: COLORS.textMuted,
-    fontSize: 14,
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.accent,
+  },
+  badgeText: {
     fontFamily: "Kanit-Regular",
-    letterSpacing: 0.2,
+    fontSize: 10,
+    letterSpacing: 2,
+    color: COLORS.accent,
   },
-  nameText: {
-    color: COLORS.textMain,
-    fontSize: 20,
+  headerName: {
     fontFamily: "Kanit-Bold",
-    marginTop: 2,
-    letterSpacing: 0.3,
+    fontSize: 20,
+    color: COLORS.text,
+    letterSpacing: 0.5,
   },
-  avatarGlow: {
-    // เอฟเฟกต์แสงออร่าสีเขียวรอบรูปโปรไฟล์
-    shadowColor: COLORS.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+  headerDate: {
+    fontFamily: "Kanit-Regular",
+    fontSize: 12,
+    color: COLORS.textSub,
+    marginTop: 2,
+  },
+  avatarWrap: {
+    position: "relative",
+  },
+  avatarRing: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    padding: 2,
+    justifyContent: "center",
+    alignItems: "center",
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 2,
-    borderColor: COLORS.accent,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
-  mainCard: {
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 24,
-    padding: 24,
+  avatarStatusDot: {
     position: "absolute",
-    bottom: -85,
-    left: 20,
-    right: 20,
+    bottom: 2,
+    right: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.accent,
+    borderWidth: 2,
+    borderColor: COLORS.surface,
+  },
+
+  /* ── MAIN OVERVIEW CARD ── */
+  mainCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.15)", // เส้นขอบนีออนบางๆ ดูไฮเทค
-    // มิติเงาคมเข้มลอยเด่นขึ้นมา
+    borderColor: COLORS.accentGlow,
+    marginTop: 24,
+    padding: 30,
+    position: "relative",
+    alignItems: "center",
+    overflow: "hidden",
     elevation: 12,
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
+    shadowColor: COLORS.accent,
+    shadowOpacity: 0.15,
+    shadowRadius: 15,
     shadowOffset: { width: 0, height: 8 },
   },
+  previewGlow: {
+    position: "absolute",
+    top: -40,
+    left: "50%",
+    marginLeft: -80,
+    width: 160,
+    height: 120,
+    borderRadius: 80,
+    backgroundColor: COLORS.accentDim,
+  },
   cardLabel: {
-    color: COLORS.textMuted,
-    textAlign: "center",
-    fontSize: 13,
     fontFamily: "Kanit-Regular",
-    letterSpacing: 0.3,
+    fontSize: 10,
+    letterSpacing: 2,
+    color: COLORS.textSub,
+    textAlign: "center",
+    marginBottom: 4,
   },
   cardBalance: {
-    color: COLORS.textMain,
+    color: COLORS.accent,
     textAlign: "center",
     fontSize: 34,
     fontFamily: "Kanit-Bold",
-    marginVertical: 8,
+    marginBottom: 10,
     letterSpacing: 0.5,
   },
   cardStats: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 16,
+    marginTop: 20,
     borderTopWidth: 1,
-    borderTopColor: "rgba(148, 163, 184, 0.08)",
-    paddingTop: 18,
+    borderTopColor: COLORS.lineColor,
+    paddingTop: 16,
   },
   statBox: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    flex: 1,
+    gap: 8,
     justifyContent: "center",
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  statDot: {
+    width: 7,
+    height: 7,
+    top: 8,
+    borderRadius: 3.5,
+  },
   statLabel: {
-    color: COLORS.textMuted,
-    fontSize: 12,
+    color: COLORS.textSub,
+    fontSize: 11,
     fontFamily: "Kanit-Regular",
   },
   statAmount: {
-    color: COLORS.textMain,
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Kanit-Bold",
     marginTop: 1,
   },
-  line: { width: 1, height: 28, backgroundColor: "rgba(148,163,184,0.1)" },
+  line: {
+    width: 1,
+    height: 26,
+    backgroundColor: COLORS.lineColor,
+  },
+
+  /* ── TECH-CORNER MARKS ── */
+  cornerMark: {
+    position: "absolute",
+    width: 12,
+    height: 12,
+    borderColor: COLORS.accentMid,
+  },
+  cornerTL: { top: 10, left: 10, borderTopWidth: 1.5, borderLeftWidth: 1.5 },
+  cornerTR: { top: 10, right: 10, borderTopWidth: 1.5, borderRightWidth: 1.5 },
+  cornerBL: {
+    bottom: 10,
+    left: 10,
+    borderBottomWidth: 1.5,
+    borderLeftWidth: 1.5,
+  },
+  cornerBR: {
+    bottom: 10,
+    right: 10,
+    borderBottomWidth: 1.5,
+    borderRightWidth: 1.5,
+  },
+
+  /* ── TRANSACTION LIST ── */
   listSection: {
-    marginTop: 95,
+    marginTop: 24, // เผื่อพื้นที่ให้การ์ดลอยลงมาทับพอดี
     paddingHorizontal: 22,
   },
   listHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 18,
+    marginBottom: 12,
     alignItems: "center",
   },
   listTitle: {
-    color: COLORS.textMain,
-    fontSize: 18,
+    color: COLORS.text,
+    fontSize: 14,
     fontFamily: "Kanit-Bold",
-    letterSpacing: 0.3,
+    letterSpacing: 1.5,
   },
   refreshButton: {
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: "rgba(16, 185, 129, 0.08)",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.lineColor,
     justifyContent: "center",
     alignItems: "center",
   },
   itemCard: {
-    backgroundColor: COLORS.cardBg,
+    backgroundColor: COLORS.surface,
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 16,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.02)", // เงาตัดขอบเบาๆ
+    borderColor: "rgba(255, 255, 255, 0.02)",
   },
-  itemLeft: { flexDirection: "row", alignItems: "center", gap: 14 },
+  itemLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
   iconBox: {
     width: 42,
     height: 42,
@@ -373,21 +515,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   itemNote: {
-    color: COLORS.textMain,
+    color: COLORS.text,
     fontSize: 15,
     fontFamily: "Kanit-Medium",
   },
   itemDate: {
-    color: COLORS.textMuted,
-    fontSize: 12,
+    color: COLORS.textSub,
+    fontSize: 11,
     fontFamily: "Kanit-Regular",
     marginTop: 2,
   },
-  itemAmount: { fontSize: 16, fontFamily: "Kanit-Bold" },
-  emptyBox: { alignItems: "center", marginTop: 60, opacity: 0.4 },
+  itemAmount: {
+    fontSize: 16,
+    fontFamily: "Kanit-Bold",
+  },
+  emptyBox: {
+    alignItems: "center",
+    marginTop: 60,
+    opacity: 0.4,
+  },
   emptyText: {
-    color: COLORS.textMuted,
+    color: COLORS.textSub,
     marginTop: 10,
     fontFamily: "Kanit-Regular",
+    fontSize: 13,
   },
 });
