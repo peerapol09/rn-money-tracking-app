@@ -129,10 +129,10 @@ export default function IncomeScreen() {
                 <View style={styles.dot} />
                 <Text style={styles.badgeText}>WALLET MANAGER</Text>
               </View>
-              <Text style={styles.headerName}>Firstname Lastname</Text>
+              <Text style={styles.headerName}>Peerapol Thuphoom</Text>
               <Text style={styles.headerDate}>{currentDateLabel}</Text>
             </View>
-
+            r
             <View style={styles.avatarWrap}>
               <View style={styles.avatarRing}>
                 <Image
