@@ -132,7 +132,7 @@ export default function IncomeScreen() {
               <Text style={styles.headerName}>Peerapol Thuphoom</Text>
               <Text style={styles.headerDate}>{currentDateLabel}</Text>
             </View>
-            r
+
             <View style={styles.avatarWrap}>
               <View style={styles.avatarRing}>
                 <Image
